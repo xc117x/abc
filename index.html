@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>سباق الحروف</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --panel: #111b2e;
+      --cell: #1b2840;
+      --cell-border: #33486e;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --t1: #38bdf8;
+      --t2: #f59e0b;
+      --wrong: #ef4444;
+      --ok: #22c55e;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; width: 100vw; height: 100vh; overflow: hidden;
+      background: radial-gradient(circle at top, #172542 0%, var(--bg) 70%);
+      color: var(--text); font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+    }
+    .screen {
+      position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+      padding: 24px; background: radial-gradient(circle at top, #172542 0%, var(--bg) 70%); z-index: 20;
+    }
+    .hidden { display: none !important; }
+    .start-card {
+      width: min(520px, 94vw); background: rgba(17, 27, 46, 0.96);
+      border: 1px solid var(--cell-border); border-radius: 24px; padding: 32px 24px;
+      display: flex; flex-direction: column; gap: 18px;
+    }
+    .start-title { margin: 0; text-align: center; font-size: clamp(2rem, 4vw, 3rem); font-weight: 800; }
+    .field { display: flex; flex-direction: column; gap: 8px; }
+    .field label { font-size: 1rem; color: var(--muted); font-weight: 600; }
+    .field input {
+      width: 100%; padding: 14px 16px; border-radius: 14px;
+      border: 2px solid var(--cell-border); background: var(--bg); color: var(--text); font-size: 1.15rem;
+    }
+    .btn {
+      border: none; border-radius: 14px; padding: 14px 20px; font-size: 1.1rem;
+      font-weight: 700; cursor: pointer; color: var(--text); background: #25385a;
+    }
+    .btn-primary { background: linear-gradient(135deg, var(--t1), #0284c7); color: #061322; }
+    .game-wrap { width: 100vw; height: 100vh; display: flex; flex-direction: column; padding: 12px 18px 14px; gap: 10px; }
+    .topbar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; }
+    .team-box {
+      display: flex; align-items: center; justify-content: space-between; padding: 10px 18px;
+      border-radius: 16px; background: var(--panel); border: 2px solid var(--cell-border);
+      font-size: clamp(1.1rem, 2.2vw, 1.7rem); font-weight: 800;
+    }
+    .team-box.t1 { border-color: var(--t1); color: var(--t1); }
+    .team-box.t2 { border-color: var(--t2); color: var(--t2); }
+    .controls { display: flex; gap: 8px; align-items: center; }
+    .icon-btn { width: 48px; height: 48px; border-radius: 14px; border: 1px solid var(--cell-border); background: var(--panel); color: var(--text); font-size: 1.35rem; cursor: pointer; }
+    .board-area { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+    svg#board { width: 100%; height: 100%; max-width: 1180px; max-height: 100%; }
+    .hex-poly { fill: var(--cell); stroke: var(--cell-border); stroke-width: 3.2; cursor: pointer; }
+    .hex-poly.t1 { fill: rgba(56, 189, 248, 0.28); stroke: var(--t1); }
+    .hex-poly.t2 { fill: rgba(245, 158, 11, 0.30); stroke: var(--t2); }
+    .hex-poly.wrong { fill: rgba(239, 68, 68, 0.40); stroke: var(--wrong); }
+    .hex-poly.win { stroke: #ffffff; stroke-width: 5.5; }
+    .hex-letter { fill: var(--text); font-size: 32px; font-weight: 800; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+    .hex-letter.wrong { fill: #fecaca; }
+    .hex-mark { fill: #fee2e2; font-size: 20px; font-weight: 900; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(2, 6, 23, 0.84); display: flex; align-items: center; justify-content: center; padding: 20px; z-index: 40; }
+    .modal { width: min(760px, 95vw); background: var(--panel); border: 2px solid var(--cell-border); border-radius: 24px; padding: 28px; display: flex; flex-direction: column; gap: 20px; }
+    .modal-head { display: flex; justify-content: space-between; align-items: center; }
+    .letter-badge { width: 66px; height: 66px; border-radius: 18px; background: #1e2d4a; border: 2px solid var(--t1); display: grid; place-items: center; font-size: 2.2rem; font-weight: 900; }
+    .timer { font-size: 1.8rem; font-weight: 900; padding: 8px 18px; border-radius: 14px; background: var(--bg); border: 2px solid var(--t2); color: var(--t2); }
+    .question-text { margin: 0; font-size: clamp(1.45rem, 2.8vw, 2.2rem); font-weight: 700; line-height: 1.45; }
+    .options { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .opt-btn { padding: 18px 20px; border-radius: 16px; border: 2px solid var(--cell-border); background: var(--bg); color: var(--text); font-size: clamp(1.15rem, 2vw, 1.55rem); font-weight: 700; text-align: right; cursor: pointer; }
+    .opt-btn.ok { background: rgba(34, 197, 94, 0.28); border-color: var(--ok); color: #bbf7d0; }
+    .opt-btn.bad { background: rgba(239, 68, 68, 0.34); border-color: var(--wrong); color: #fecaca; }
+    .claim-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 12px; }
+    .claim-t1 { background: var(--t1); color: #061322; }
+    .claim-t2 { background: var(--t2); color: #1b1202; }
+    .win-banner { text-align: center; font-size: clamp(1.8rem, 4vw, 3rem); font-weight: 900; }
+  </style>
+</head>
+<body>
+  <section id="startScreen" class="screen">
+    <div class="start-card">
+      <h1 class="start-title">سباق الحروف</h1>
+      <div class="field">
+        <label for="team1Input">اسم الفريق الأول</label>
+        <input id="team1Input" type="text" value="الفريق الأول" maxlength="24" />
+      </div>
+      <div class="field">
+        <label for="team2Input">اسم الفريق الثاني</label>
+        <input id="team2Input" type="text" value="الفريق الثاني" maxlength="24" />
+      </div>
+      <button id="startBtn" type="button" class="btn btn-primary" onclick="startGame()">ابدأ اللعبة</button>
+    </div>
+  </section>
+
+  <main id="gameScreen" class="game-wrap hidden">
+    <header class="topbar">
+      <div class="team-box t1"><span id="team1Name">الفريق الأول</span><span id="team1Score">0</span></div>
+      <div class="controls">
+        <button id="soundBtn" type="button" class="icon-btn" onclick="toggleSound()">🔊</button>
+        <button id="fsBtn" type="button" class="icon-btn" onclick="toggleFullscreen()">⛶</button>
+        <button id="resetBtn" type="button" class="icon-btn" onclick="buildBoard()">↺</button>
+      </div>
+      <div class="team-box t2"><span id="team2Name">الفريق الثاني</span><span id="team2Score">0</span></div>
+    </header>
+    <div class="board-area"><svg id="board" viewBox="0 0 1100 760"></svg></div>
+  </main>
+
+  <div id="questionModal" class="modal-backdrop hidden">
+    <div class="modal">
+      <div class="modal-head">
+        <div id="modalLetter" class="letter-badge">أ</div>
+        <div id="timerText" class="timer">15</div>
+      </div>
+      <p id="questionText" class="question-text"></p>
+      <div id="optionsGrid" class="options"></div>
+      <div class="claim-row">
+        <button id="claimT1Btn" type="button" class="btn claim-t1" onclick="claimTeam(1)">نقطة للفريق الأول</button>
+        <button id="claimT2Btn" type="button" class="btn claim-t2" onclick="claimTeam(2)">نقطة للفريق الثاني</button>
+        <button type="button" class="btn" onclick="closeQuestionModal()">إغلاق</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="winModal" class="modal-backdrop hidden">
+    <div class="modal">
+      <div id="winBanner" class="win-banner"></div>
+      <button type="button" class="btn btn-primary" onclick="buildBoard()">جولة جديدة</button>
+    </div>
+  </div>
+
+  <script>
+    const BANK = {
+      "أ": { q: "ما الاسم الذي يُطلق على علم المعاني والبيان والبديع؟", opts: ["الأدب", "البلاغة", "العروض", "النحو"], ans: 1 },
+      "ب": { q: "ما البحر الشعري الذي يُعرف بـ «بحر الشعراء» لكثرة استعماله؟", opts: ["البسيط", "الوافر", "الكامل", "الرجز"], ans: 0 },
+      "ت": { q: "ما نوع التاء في كلمة «معلمات»؟", opts: ["تاء مربوطة", "تاء تأنيث ساكنة", "تاء جمع المؤنث السالم", "تاء أصلية"], ans: 2 },
+      "ث": { q: "ما معنى «الثُّريا» في اللغة العربية؟", opts: ["مجموعة نجوم", "سحابة ممطرة", "وادي خصيب", "قمة جبل"], ans: 0 },
+      "ج": { q: "ما جمع كلمة «جواد» بمعنى الخيل الأصيلة؟", opts: ["جوادات", "أجواد", "جوائد", "جوادي"], ans: 1 },
+      "ح": { q: "ماذا يُسمى الحرف الذي لا يُنطق في الوصل ويُكتب؟", opts: ["حرف علة", "حرف زائد", "حرف مقدر", "حرف حلق"], ans: 1 },
+      "خ": { q: "ما ضد كلمة «الخصب»؟", opts: ["الجدب", "الفقر", "الضعف", "الوهن"], ans: 0 },
+      "د": { q: "ما الديوان الشعري المشهور لأبي الطيب المتنبي؟", opts: ["الحماسة", "المتنبي", "الأغاني", "البيان"], ans: 1 },
+      "ذ": { q: "أي كلمة مما يلي تُعد من الأسماء الخمسة؟", opts: ["ذو", "هذا", "الذي", "ذاك"], ans: 0 },
+      "ر": { q: "ما العلم الذي يدرس أوزان الشعر العربي وقوافيه؟", opts: ["الصرف", "العروض", "البيان", "الاشتقاق"], ans: 1 },
+      "ز": { q: "ما معنى «الزُّلال»؟", opts: ["الماء العذب الصافي", "البرق الخاطف", "الذهب الخالص", "الظل الممتد"], ans: 0 },
+      "س": { q: "ما فائدة السين المتصلة بالفعل المضارع؟", opts: ["النفي", "التوكيد", "الاستقبال القريب", "الاستفهام"], ans: 2 },
+      "ش": { q: "ما «الشطر» في البيت الشعري؟", opts: ["القافية", "نصف البيت", "الروي", "الضرب"], ans: 1 },
+      "ص": { q: "ما مفرد كلمة «صحائف»؟", opts: ["صحيفة", "صاحفة", "مصحف", "صحف"], ans: 0 },
+      "ض": { q: "بماذا تُلقب اللغة العربية؟", opts: ["لغة الضاد", "لغة البيان", "لغة الشعر", "لغة الوحي"], ans: 0 },
+      "ط": { q: "ما معنى «الطِّباق» في البلاغة؟", opts: ["تشابه نهايات الجمل", "الجمع بين الشيء وضده", "تكرار الحرف الأول", "حذف المفعول"], ans: 1 },
+      "ظ": { q: "ما معنى «الظَّعن» في الشعر العربي؟", opts: ["السفر والرحيل", "الانتظار", "الغضب", "الندم"], ans: 0 },
+      "ع": { q: "من مؤلف كتاب «العين» أول معجم عربي؟", opts: ["سيبويه", "الخليل بن أحمد", "الأصمعي", "الجاحظ"], ans: 1 },
+      "غ": { q: "ما معنى «الغَضَنفر»؟", opts: ["الصقر", "الأسد", "الذئب", "الجمل"], ans: 1 },
+      "ف": { q: "ما «الفصاحة» في الكلام؟", opts: ["الإطالة", "وضوح اللفظ وسلامته", "كثرة المحسنات", "السرعة"], ans: 1 },
+      "ق": { q: "ما الحرف الأخير الذي تُبنى عليه القصيدة؟", opts: ["الروي", "الردف", "الوصل", "التأسيس"], ans: 0 },
+      "ك": { q: "ما «الكناية» في علم البيان؟", opts: ["لفظ أُريد به لازم معناه", "تشبيه بلا أداة", "مبالغة في الوصف", "سجع متوازن"], ans: 0 },
+      "ل": { q: "ما نوع اللام في كلمة «الشمس»؟", opts: ["لام قمرية", "لام شمسية", "لام أصلية", "لام جر"], ans: 1 },
+      "م": { q: "ما «المعلقات»؟", opts: ["قصائد الجاهلية المختارة", "كتب النحو", "رسائل إخوان الصفا", "مقامات الهمذاني"], ans: 0 },
+      "ن": { q: "ما «النعت» في النحو؟", opts: ["حال منصوبة", "صفة تتبع منعوتها", "مفعول لأجله", "تمييز"], ans: 1 },
+      "هـ": { q: "ما «الهجاء» في غرض الشعر؟", opts: ["الرثاء", "ذم الأشخاص أو القبائل", "الفخر", "الغزل"], ans: 1 },
+      "و": { q: "ما حروف العلة في اللغة العربية؟", opts: ["أ، و، ي", "ا، ل، م", "و، ن، ي", "أ، هـ، ي"], ans: 0 },
+      "ي": { q: "ما «الياء» في «يكتبان»؟", opts: ["ياء المتكلم", "علامة رفع", "حرف مضارعة", "ضمير متصل"], ans: 2 }
+    };
+    const LETTERS = Object.keys(BANK);
+    const ROWS = 5, COLS = 5;
+    let audioCtx = null;
+    const state = { team1: "الفريق الأول", team2: "الفريق الثاني", cells: [], activeIdx: null, timerId: null, closeTimeoutId: null, timeLeft: 15, sound: true };
+    const el = (id) => document.getElementById(id);
+
+    function beep(freq = 520, dur = 0.14) {
+      if (!state.sound) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+        osc.frequency.value = freq; gain.gain.value = 0.08;
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.start(); osc.stop(audioCtx.currentTime + dur);
+      } catch {}
+    }
+
+    function clearTimers() { clearInterval(state.timerId); clearTimeout(state.closeTimeoutId); state.timerId = null; state.closeTimeoutId = null; }
+
+    function hexPoints(cx, cy, r) {
+      return Array.from({ length: 6 }, (_, i) => {
+        const a = (Math.PI / 3) * i - Math.PI / 6;
+        return `${(cx + r * Math.cos(a)).toFixed(1)},${(cy + r * Math.sin(a)).toFixed(1)}`;
+      }).join(" ");
+    }
+
+    function startGame() {
+      state.team1 = (el("team1Input").value || "").trim() || "الفريق الأول";
+      state.team2 = (el("team2Input").value || "").trim() || "الفريق الثاني";
+      el("team1Name").textContent = state.team1;
+      el("team2Name").textContent = state.team2;
+      el("startScreen").classList.add("hidden");
+      el("gameScreen").classList.remove("hidden");
+      buildBoard();
+    }
+
+    function buildBoard() {
+      clearTimers();
+      el("questionModal").classList.add("hidden");
+      el("winModal").classList.add("hidden");
+      const pool = [...LETTERS].sort(() => Math.random() - 0.5);
+      state.cells = Array.from({ length: ROWS * COLS }, (_, i) => ({
+        idx: i, r: Math.floor(i / COLS), c: i % COLS, letter: pool[i % pool.length], owner: null, wrong: false
+      }));
+      renderBoard();
+    }
+
+    function renderBoard() {
+      const svg = el("board");
+      svg.innerHTML = "";
+      const r = 64, dx = r * Math.sqrt(3), dy = r * 1.5, startX = 220, startY = 120;
+      const winSet = checkWinner();
+      state.cells.forEach((cell) => {
+        const cx = startX + cell.c * dx + (cell.r % 2 ? dx / 2 : 0);
+        const cy = startY + cell.r * dy;
+        const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+        const poly = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
+        poly.setAttribute("points", hexPoints(cx, cy, r - 3));
+        poly.setAttribute("class", ["hex-poly", cell.owner === 1 ? "t1" : "", cell.owner === 2 ? "t2" : "", cell.wrong ? "wrong" : "", winSet && winSet.path.includes(cell.idx) ? "win" : ""].filter(Boolean).join(" "));
+        poly.addEventListener("click", () => openQuestion(cell.idx));
+        const txt = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        txt.setAttribute("x", cx); txt.setAttribute("y", cell.wrong ? cy - 8 : cy);
+        txt.setAttribute("class", `hex-letter ${cell.wrong ? "wrong" : ""}`);
+        txt.textContent = cell.letter;
+        g.appendChild(poly); g.appendChild(txt);
+        if (cell.wrong) {
+          const mark = document.createElementNS("http://www.w3.org/2000/svg", "text");
+          mark.setAttribute("x", cx); mark.setAttribute("y", cy + 24); mark.setAttribute("class", "hex-mark"); mark.textContent = "✕";
+          g.appendChild(mark);
+        }
+        svg.appendChild(g);
+      });
+      el("team1Score").textContent = state.cells.filter((c) => c.owner === 1).length;
+      el("team2Score").textContent = state.cells.filter((c) => c.owner === 2).length;
+    }
+
+    function neighbors(idx) {
+      const r = Math.floor(idx / COLS), c = idx % COLS, even = r % 2 === 0;
+      const dirs = even ? [[-1, -1], [-1, 0], [0, -1], [0, 1], [1, -1], [1, 0]] : [[-1, 0], [-1, 1], [0, -1], [0, 1], [1, 0], [1, 1]];
+      return dirs.map(([dr, dc]) => [r + dr, c + dc]).filter(([nr, nc]) => nr >= 0 && nr < ROWS && nc >= 0 && nc < COLS).map(([nr, nc]) => nr * COLS + nc);
+    }
+
+    function checkWinner() {
+      for (const team of [1, 2]) {
+        const starts = state.cells.filter((c) => c.owner === team && (team === 1 ? c.c === 0 : c.r === 0)).map((c) => c.idx);
+        const queue = starts.map((id) => [id]), seen = new Set(starts);
+        while (queue.length) {
+          const path = queue.shift(), cur = state.cells[path[path.length - 1]];
+          if (team === 1 ? cur.c === COLS - 1 : cur.r === ROWS - 1) return { team, path };
+          for (const nxt of neighbors(cur.idx)) {
+            if (!seen.has(nxt) && state.cells[nxt].owner === team) { seen.add(nxt); queue.push([...path, nxt]); }
+          }
+        }
+      }
+      return null;
+    }
+
+    function markWrongAndRetry() {
+      const cell = state.cells[state.activeIdx];
+      clearTimers();
+      if (cell) { cell.owner = null; cell.wrong = true; beep(210, 0.25); renderBoard(); }
+      state.closeTimeoutId = setTimeout(() => el("questionModal").classList.add("hidden"), 900);
+    }
+
+    function claimTeam(team) {
+      const cell = state.cells[state.activeIdx];
+      clearTimers();
+      if (!cell) return;
+      cell.owner = team; cell.wrong = false; beep(740, 0.16);
+      el("questionModal").classList.add("hidden");
+      renderBoard();
+      const win = checkWinner();
+      if (win) { el("winBanner").textContent = `مبروك! فاز ${win.team === 1 ? state.team1 : state.team2}`; el("winModal").classList.remove("hidden"); }
+    }
+
+    function openQuestion(idx) {
+      clearTimers();
+      state.activeIdx = idx;
+      const cell = state.cells[idx], item = BANK[cell.letter] || BANK["أ"];
+      el("modalLetter").textContent = cell.letter;
+      el("questionText").textContent = item.q;
+      el("claimT1Btn").textContent = `نقطة لـ ${state.team1}`;
+      el("claimT2Btn").textContent = `نقطة لـ ${state.team2}`;
+      const grid = el("optionsGrid"); grid.innerHTML = "";
+      const labels = ["أ", "ب", "ج", "د"];
+      item.opts.forEach((opt, i) => {
+        const btn = document.createElement("button"); btn.type = "button"; btn.className = "opt-btn"; btn.textContent = `${labels[i]} - ${opt}`;
+        btn.addEventListener("click", () => {
+          [...grid.children].forEach((b) => (b.disabled = true));
+          if (i === item.ans) { btn.classList.add("ok"); beep(680, 0.15); clearInterval(state.timerId); }
+          else { btn.classList.add("bad"); grid.children[item.ans].classList.add("ok"); markWrongAndRetry(); }
+        });
+        grid.appendChild(btn);
+      });
+      state.timeLeft = 15; el("timerText").textContent = state.timeLeft;
+      state.timerId = setInterval(() => { state.timeLeft -= 1; el("timerText").textContent = state.timeLeft; if (state.timeLeft <= 0) markWrongAndRetry(); }, 1000);
+      el("questionModal").classList.remove("hidden");
+    }
+
+    function closeQuestionModal() { clearTimers(); el("questionModal").classList.add("hidden"); }
+    function toggleSound() { state.sound = !state.sound; el("soundBtn").textContent = state.sound ? "🔊" : "🔇"; }
+    function toggleFullscreen() {
+      const root = document.documentElement;
+      if (root.requestFullscreen) { if (!document.fullscreenElement) root.requestFullscreen().catch(() => {}); else document.exitFullscreen().catch(() => {}); }
+    }
+  </script>
+</body>
+</html>
+
